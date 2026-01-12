@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Becas México</title>
+
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
+</head>
+
+<body class="bg-light">
+
+<div class="container my-4">
+
+    <h1 class="mb-2"> Becas – Estado de México</h1>
+
+    <!-- KPIs -->
+    <div class="row text-center mb-4">
+
+        <div class="col-md-3">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h6 class="text-muted">Total Becas</h6>
+                    <h3>${{ "{:,.0f}".format(kpi_total) }}</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h6 class="text-muted">Municipios</h6>
+                    <h3>{{ kpi_municipios }}</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h6 class="text-muted">Años Analizados</h6>
+                    <h3>{{ kpi_anios }}</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h6 class="text-muted">Promedio por Municipio</h6>
+                    <h3>${{ "{:,.0f}".format(kpi_promedio) }}</h3>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <p class="text-muted">
+        Visualización de apoyos económicos por municipio y año.
+    </p>
+
+    <hr>
+
+    <!-- Filtros -->
+    <form method="get" class="row g-3 mb-4">
+
+        <div class="col-md-5">
+            <label class="form-label">Municipio</label>
+            <select name="municipio" class="form-select">
+                <option value="">Todos</option>
+                {% for m in municipios %}
+                    <option value="{{ m }}" {% if request.args.get('municipio') == m %}selected{% endif %}>
+                        {{ m }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-md-3">
+            <label class="form-label">Año</label>
+            <select name="anio" class="form-select">
+                <option value="">Todos</option>
+                {% for a in anios %}
+                    <option value="{{ a }}" {% if request.args.get('anio') == a|string %}selected{% endif %}>
+                        {{ a }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-md-2 align-self-end">
+            <button class="btn btn-primary w-100">Filtrar</button>
+        </div>
+
+    </form>
+
+    <hr>
+
+    <!-- Tabla -->
+    <h4 class="mb-3"> Registros</h4>
+
+    <div class="table-responsive">
+        {{ tabla | safe }}
+    </div>
+
+    <hr>
+
+    <!-- Gráficas -->
+    <div class="row">
+
+        <div class="col-md-6 mb-4">
+            <h5> Top 10 municipios con mayor monto de becas</h5>
+            <canvas id="graficaMunicipios"></canvas>
+        </div>
+
+        <div class="col-md-6 mb-4">
+            <h5> Monto total de becas por año</h5>
+            <canvas id="graficaAnios"></canvas>
+        </div>
+
+    </div>
+
+    <!-- Insight automático -->
+    {% if mun_labels %}
+    <div class="alert alert-info">
+        El municipio con mayor monto de becas es
+        <b>{{ mun_labels[0] }}</b>
+        con un total de
+        <b>${{ "{:,.0f}".format(mun_values[0]) }}</b>.
+    </div>
+    {% endif %}
+
+</div>
+
+<!-- JS -->
+<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+    document.querySelector("table").id = "tablaBecas";
+
+    $(document).ready(function () {
+        $('#tablaBecas').DataTable({
+            pageLength: 10,
+            lengthMenu: [10, 25, 50],
+            language: {
+                search: " Buscar:",
+                lengthMenu: "Mostrar _MENU_ registros",
+                info: "Mostrando _START_ a _END_ de _TOTAL_ registros",
+                paginate: {
+                    next: "Siguiente",
+                    previous: "Anterior"
+                }
+            }
+        });
+    });
+
+    const munLabels = {{ mun_labels | safe }};
+    const munValues = {{ mun_values | safe }};
+    const anioLabels = {{ anio_labels | safe }};
+    const anioValues = {{ anio_values | safe }};
+
+    const formatoMX = value => '$' + value.toLocaleString('es-MX');
+
+    new Chart(document.getElementById('graficaMunicipios'), {
+        type: 'bar',
+        data: {
+            labels: munLabels,
+            datasets: [{
+                label: 'Monto de beca',
+                data: munValues
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    ticks: { callback: formatoMX }
+                }
+            }
+        }
+    });
+
+    new Chart(document.getElementById('graficaAnios'), {
+        type: 'line',
+        data: {
+            labels: anioLabels,
+            datasets: [{
+                label: 'Monto total',
+                data: anioValues,
+                tension: 0.3
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    ticks: { callback: formatoMX }
+                }
+            }
+        }
+    });
+</script>
+
+</body>
+</html>
